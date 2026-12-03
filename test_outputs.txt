@@ -1,0 +1,267 @@
+================================================================================
+Test 1 — Order Tracking
+$ uv run agentcore invoke '{"prompt": "Can you track order ORD-001?", "customer_id": "CUST-123", "session_id": "t1"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: 0efea8d3-203a-4d4c-ac93-7a103a0dcd76                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+The order ORD-001 is currently **SHIPPED**. Here are the details:
+
+- **Item**: Wireless Headphones Pro
+- **Total**: $89.99
+- **Tracking Number**: TRK987654321
+- **Carrier**: UPS
+- **Estimated Delivery**: 2026-12-05
+
+Is there anything else you'd like to know about this order?
+[exit code: 0]
+
+================================================================================
+Test 2 — Refund Processing
+$ uv run agentcore invoke '{"prompt": "I want to return my Kindle Paperwhite (ORD-002). Please initiate a refund.", "customer_id": "CUST-123", "session_id": "t2"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: 66d8b116-9912-452c-a92f-fdf3db25ee22                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+Your refund for the Kindle Paperwhite (Order #ORD-002) has been approved. The 
+credit will appear in your account within 3-5 business days.
+
+Refund ID: **REF-NWR7L7VE**
+[exit code: 0]
+
+================================================================================
+Test 3 — Knowledge Base (RAG)
+$ uv run agentcore invoke '{"prompt": "What are the benefits of the Platinum loyalty tier?", "customer_id": "CUST-123", "session_id": "t3"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: ad89b6bd-1665-414e-a175-493c40a4e10a                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+Thanks, Jane. Here are the Platinum loyalty tier benefits:
+
+- **Free same-day shipping**  
+- **15% discount** on purchases  
+- **Priority customer support**
+
+You can start using these benefits right away during checkout or when contacting
+support. Let me know if you need help applying them to an order.
+[exit code: 0]
+
+================================================================================
+Test 4A — Long-Term Memory (Session A)
+$ uv run agentcore invoke '{"prompt": "Hi, I am Jane. I prefer concise responses.", "customer_id": "CUST-123", "session_id": "s-A"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: 323bf0c0-4301-4347-87d9-d87b59840a15                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+Thanks for confirming, Jane. Your refund for the Kindle Paperwhite (Order 
+#ORD-002) is **processing** and will be completed within **2-3 business days**. 
+Let me know if you need anything else.
+[exit code: 0]
+
+=== Waiting 35 seconds for memory extraction ===
+
+================================================================================
+Test 4B — Long-Term Memory (Session B)
+$ uv run agentcore invoke '{"prompt": "Do you remember my name and communication preference?", "customer_id": "CUST-123", "session_id": "s-B"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: 4d124d49-2b9f-4833-bbc4-f5982a4c06c6                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+Hello Jane! Yes, I remember you prefer concise responses in customer support 
+conversations. I'm here to assist you with anything you need regarding your 
+recent Kindle Paperwhite return and refund (Order #ORD-002, Refund ID 
+REF-F0Y9J2CQ). How can I help you today?
+[exit code: 0]
+
+================================================================================
+Test 5 — Loyalty Discount Calculation
+$ uv run agentcore invoke '{"prompt": "I am a Gold member with 4250 points. Calculate my discount on a $150 standard order.", "customer_id": "CUST-123", "session_id": "t5"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: 997e03fc-c297-4904-9c1b-db5c07da432b                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+Here's your loyalty discount breakdown for the $150 standard order:
+
+- **Points redeemed:** 4,000 points ($40 value)
+- **Gold tier discount:** 10% ($15)
+- **Total savings:** $55
+- **Final total:** $95
+- **Remaining points:** 349 points
+- **New points earned:** 99 points
+
+Your Gold membership gives you a combined discount of $55, reducing your order 
+from $150 to $95.
+[exit code: 0]
+
+================================================================================
+Test 6 — Browser Tool
+$ uv run agentcore invoke '{"prompt": "Go to https://www.udacity.com and tell me the page title.", "customer_id": "CUST-123", "session_id": "t6"}'
+--------------------------------------------------------------------------------
+╭─────────────────────────── customer_support_agent ───────────────────────────╮
+│ Session: 08785e07-be2a-48cf-a48e-e3c5ef44e61e                                │
+│ Request ID: 43a7f1c8-3533-49a5-9b27-b32dba26359d                             │
+│ ARN:                                                                         │
+│ arn:aws:bedrock-agentcore:us-east-1:072234922677:runtime/customer_support_ag │
+│ ent-lvWARu7gzU                                                               │
+│ Logs: aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --follow                 │
+│       aws logs tail                                                          │
+│ /aws/bedrock-agentcore/runtimes/customer_support_agent-lvWARu7gzU-DEFAULT    │
+│ --log-stream-name-prefix "2026/12/03/[runtime-logs" --since 1h               │
+│ GenAI Dashboard:                                                             │
+│ https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#gen-ai-obser │
+│ vability/agent-core                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Response:
+The page title for https://www.udacity.com is:
+
+**"Learn the Latest Tech Skills; Advance Your Career | Udacity"**
+[exit code: 0]
+
+================================================================================
+CloudWatch Runtime Tool-Call Logs (during this test run)
+================================================================================
+/var/task/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'AWS-LC FIPS 5.9.0'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+Tool #1: order-tracker___get_order
+The order ORD-001 is currently **SHIPPED**. Here are the details:
+- **Item**: Wireless Headphones Pro
+- **Total**: $89.99
+- **Tracking Number**: TRK987654321
+- **Carrier**: UPS
+- **Estimated Delivery**: 2026-12-05
+{"timestamp": "2026-12-03T17:57:58.204Z", "level": "INFO", "message": "Invocation completed successfully (3.515s)", "logger": "bedrock_agentcore.app", "requestId": "daf3f2ff-95f5-4f88-8fba-f01c2dd8953d", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (3.515s)
+Is there anything else you'd like to know about this order?
+Tool #1: refund-processor___initiate_refund
+Your refund for the Kindle Paperwhite (Order #ORD-002) has been approved. The credit will appear in your account within 3-5 business days.
+{"timestamp": "2026-12-03T17:59:21.616Z", "level": "INFO", "message": "Invocation completed successfully (3.492s)", "logger": "bedrock_agentcore.app", "requestId": "5f1bde0c-48a5-43bc-b928-c6f478971a5e", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (3.492s)
+Refund ID: **REF-NWR7L7VE**
+Tool #1: search_knowledge_base
+Thanks, Jane. Here are the Platinum loyalty tier benefits:
+- **Free same-day shipping**
+- **15% discount** on purchases
+- **Priority customer support**
+{"timestamp": "2026-12-03T18:00:48.416Z", "level": "INFO", "message": "Invocation completed successfully (3.776s)", "logger": "bedrock_agentcore.app", "requestId": "b156c951-3f3c-4d1c-abe4-2ace1b2f4a5f", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (3.776s)
+You can start using these benefits right away during checkout or when contacting support. Let me know if you need help applying them to an order.
+Tool #1: refund-processor___check_refund_status
+{"timestamp": "2026-12-03T18:02:33.679Z", "level": "INFO", "message": "Invocation completed successfully (3.660s)", "logger": "bedrock_agentcore.app", "requestId": "bf07f4c7-8169-4396-8571-f16b93c70bb3", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (3.660s)
+{"timestamp": "2026-12-03T18:04:31.885Z", "level": "INFO", "message": "Invocation completed successfully (2.360s)", "logger": "bedrock_agentcore.app", "requestId": "bf4c3382-f994-4597-b8c2-8236a72ec35b", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (2.360s)
+Thanks for confirming, Jane. Your refund for the Kindle Paperwhite (Order #ORD-002) is **processing** and will be completed within **2-3 business days**. Let me know if you need anything else.Hello Jane! Yes, I remember you prefer concise responses in customer support conversations. I'm here to assist you with anything you need regarding your recent Kindle Paperwhite return and refund (Order #ORD-002, Refund ID REF-F0Y9J2CQ). How can I help you today?
+Tool #1: calculate_loyalty_discount
+Here's your loyalty discount breakdown for the $150 standard order:
+- **Points redeemed:** 4,000 points ($40 value)
+- **Gold tier discount:** 10% ($15)
+- **Total savings:** $55
+- **Final total:** $95
+- **Remaining points:** 349 points
+- **New points earned:** 99 points
+{"timestamp": "2026-12-03T18:06:05.830Z", "level": "INFO", "message": "Invocation completed successfully (4.978s)", "logger": "bedrock_agentcore.app", "requestId": "d4af356a-f8e4-42c1-a917-dd3dd7ee1492", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (4.978s)
+Your Gold membership gives you a combined discount of $55, reducing your order from $150 to $95.
+Tool #1: browser
+Tool #2: browser
+WARNING:strands_tools.browser.browser:DEPRECATION WARNING: browser is deprecated. This warning becomes an import error in v0.9.0. There is no replacement tool; drive Playwright directly from a custom tool, using bedrock-agentcore's BrowserClient for AgentCore sessions.
+Tool #3: browser
+WARNING:strands_tools.browser.browser:DEPRECATION WARNING: browser is deprecated. This warning becomes an import error in v0.9.0. There is no replacement tool; drive Playwright directly from a custom tool, using bedrock-agentcore's BrowserClient for AgentCore sessions.
+Tool #4: browser
+WARNING:strands_tools.browser.browser:DEPRECATION WARNING: browser is deprecated. This warning becomes an import error in v0.9.0. There is no replacement tool; drive Playwright directly from a custom tool, using bedrock-agentcore's BrowserClient for AgentCore sessions.
+The page title for https://www.udacity.com is:
+{"timestamp": "2026-12-03T18:08:08.111Z", "level": "INFO", "message": "Invocation completed successfully (48.224s)", "logger": "bedrock_agentcore.app", "requestId": "fb8a38fb-9bcd-486b-a1b9-a53b1d1d55f0", "sessionId": "08785e07-be2a-48cf-a48e-e3c5ef44e61e"}
+INFO:bedrock_agentcore.app:Invocation completed successfully (48.224s)

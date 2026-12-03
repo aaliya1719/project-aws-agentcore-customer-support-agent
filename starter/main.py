@@ -19,6 +19,7 @@ Invoke deployed agent:
 
 # ── Imports ───────────────────────────────────────────────────────────────────
 # These imports are provided. Do not remove them.
+from strands_tools.browser import AgentCoreBrowser
 from strands import Agent, tool
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from bedrock_agentcore.memory import MemoryClient
@@ -48,7 +49,7 @@ logger = logging.getLogger("CSAI_Agent")
 # Hint: app = BedrockAgentCoreApp()
 
 # TODO: Create the BedrockAgentCoreApp instance
-app = None  # Replace this line
+app = BedrockAgentCoreApp()  # Replace this line
 
 
 # Suppress interactive tool-consent prompts (required in headless deployments).
@@ -66,10 +67,10 @@ os.environ["BYPASS_TOOL_CONSENT"] = "true"
 # REGION:     your AWS region, e.g. "us-east-1"
 # MEMORY_ID   format: shown in the AgentCore Memory console
 
-GATEWAY_URL = "<gateway_url>"   # TODO: Replace with your Gateway URL
-KB_ID       = "<kbid>"          # TODO: Replace with your Knowledge Base ID
-REGION      = "<region>"        # TODO: Replace with your AWS region
-MEMORY_ID   = "<mem_id>"        # TODO: Replace with your Memory ID
+GATEWAY_URL = "https://customersupportgateway-e8smyq7nvy.gateway.bedrock-agentcore.us-east-1.amazonaws.com/mcp"  # TODO: Replace with your Gateway URL
+KB_ID = "NKJJWC7FQX"          # TODO: Replace with your Knowledge Base ID
+REGION      = "us-east-1"        # TODO: Replace with your AWS region
+MEMORY_ID = "CustomerSupportMemory-RWo9mtDRIH"       # TODO: Replace with your Memory ID
 
 
 # ── TODO 3 — Model and Clients ────────────────────────────────────────────────
@@ -83,13 +84,16 @@ MEMORY_ID   = "<mem_id>"        # TODO: Replace with your Memory ID
 model_id = "global.amazon.nova-2-lite-v1:0"
 
 # TODO: Create the BedrockModel instance
-model = None  # Replace this line
+model = BedrockModel(model_id=model_id) 
 
 # TODO: Create the MemoryClient instance
-memory_client = None  # Replace this line
+memory_client = MemoryClient(region_name=REGION)
 
 # TODO: Create the boto3 bedrock-agent-runtime client
-_bedrock_runtime = None  # Replace this line
+_bedrock_runtime = boto3.client(
+    "bedrock-agent-runtime",
+    region_name=REGION
+)
 
 
 # ── TODO 4 — Namespace Helper ─────────────────────────────────────────────────
@@ -106,10 +110,29 @@ _bedrock_runtime = None  # Replace this line
 #   { "SEMANTIC": "cs_agent/{actorId}/facts",
 #     "USER_PREFERENCE": "cs_agent/{actorId}/preferences" }
 
-def get_namespaces(mem_client: MemoryClient, memory_id: str) -> Dict:
-    """Return a dict mapping strategy type → namespace template string."""
-    # TODO: Implement this function
-    pass
+def get_namespaces(mem_client, memory_id):
+    """Get namespace templates for each memory strategy."""
+
+    strategies = mem_client.get_memory_strategies(memory_id)
+
+    namespaces = {}
+
+    for strategy in strategies:
+        strategy_type = strategy.get(
+            "memoryStrategyType",
+            strategy.get("type")
+        )
+
+        templates = (
+            strategy.get("namespaceTemplates")
+            or strategy.get("namespaces")
+            or []
+        )
+
+        if strategy_type and templates:
+            namespaces[strategy_type] = templates[0]
+
+    return namespaces
 
 
 # ── TODO 5 — Memory Hook ──────────────────────────────────────────────────────
@@ -148,38 +171,157 @@ class MemoryHook(HookProvider):
         memory_client: MemoryClient,
         memory_id: str,
     ):
-        # TODO: Store actor_id, session_id, memory_id, memory_client as attributes
-        # TODO: Call get_namespaces() and store the result as self.namespaces
-        pass
+        self.actor_id = actor_id
+        self.session_id = session_id
+        self.memory_client = memory_client
+        self.memory_id = memory_id
+
+        self.namespaces = get_namespaces(memory_client, memory_id)
+
+    @staticmethod
+    def _get_plain_text(message):
+        """Extract text only from a plain-text message."""
+
+        if not isinstance(message, dict):
+            return ""
+
+        content = message.get("content", [])
+
+        if isinstance(content, str):
+            return content
+
+        if not isinstance(content, list):
+            return ""
+
+        # Ignore messages containing tool calls or tool results.
+        if any(
+            isinstance(block, dict)
+            and ("toolUse" in block or "toolResult" in block)
+            for block in content
+        ):
+            return ""
+
+        text_parts = [
+            block["text"]
+            for block in content
+            if isinstance(block, dict)
+            and isinstance(block.get("text"), str)
+        ]
+
+        return "\n".join(text_parts).strip()
 
     def retrieve_customer_context(self, event: MessageAddedEvent):
-        """Retrieve relevant memories and prepend them to the user message."""
-        # TODO: Implement memory retrieval
-        # Steps:
-        #   1. Get the last message from event.agent.messages
-        #   2. Check it is a user message and not a tool result
-        #   3. Extract the user query text
-        #   4. For each namespace in self.namespaces, call retrieve_memories()
-        #   5. Collect non-empty memory texts with strategy type tags
-        #   6. If any found, prepend them to the user message
-        pass
+        """Retrieve relevant customer memories and prepend them to the message."""
+
+        message = event.message
+
+        if message.get("role") != "user":
+            return
+
+        original_message = self._get_plain_text(message)
+
+        if not original_message:
+            return
+
+        collected_memories = []
+
+        for strategy_type, namespace_template in self.namespaces.items():
+            namespace = namespace_template.format(
+                actorId=self.actor_id
+            )
+
+            try:
+                memories = self.memory_client.retrieve_memories(
+                    self.memory_id,
+                    namespace,
+                    original_message,
+                    top_k=5,
+                )
+
+                for memory in memories:
+                    memory_text = (
+                        memory.get("content", {}).get("text", "")
+                        if isinstance(memory.get("content"), dict)
+                        else ""
+                    )
+
+                    if memory_text:
+                        collected_memories.append(
+                            f"[{strategy_type}] {memory_text}"
+                        )
+
+            except Exception as error:
+                logging.warning(
+                    "Memory retrieval failed for %s: %s",
+                    strategy_type,
+                    error,
+                )
+
+        if collected_memories:
+            context = "\n".join(collected_memories)
+
+            message["content"] = [{
+                "text": (
+                    f"Customer Context:\n{context}\n\n"
+                    f"{original_message}"
+                )
+            }]
 
     def save_support_interaction(self, event: AfterInvocationEvent):
-        """Save the completed turn to memory after the agent responds."""
-        # TODO: Implement memory saving
-        # Steps:
-        #   1. Get messages from event.agent.messages
-        #   2. Walk backwards to find the last user query (plain text)
-        #      and the last assistant response
-        #   3. Call memory_client.create_event() with both messages
-        pass
+        """Save the latest customer query and assistant response."""
 
-    def register_hooks(self, registry: HookRegistry) -> None:  # type: ignore
-        """Register both memory callbacks."""
-        # TODO: Register retrieve_customer_context on MessageAddedEvent
-        # TODO: Register save_support_interaction on AfterInvocationEvent
-        pass
+        messages = event.agent.messages
 
+        customer_query = ""
+        agent_response = ""
+
+        for message in reversed(messages):
+            role = message.get("role")
+
+            if role == "assistant" and not agent_response:
+                agent_response = self._get_plain_text(message)
+
+            elif role == "user" and not customer_query:
+                customer_query = self._get_plain_text(message)
+
+            if customer_query and agent_response:
+                break
+
+        if not customer_query or not agent_response:
+            logging.warning(
+                "Could not find both a customer query and assistant response."
+            )
+            return
+
+        try:
+            self.memory_client.create_event(
+                self.memory_id,
+                self.actor_id,
+                self.session_id,
+                messages=[
+                    (customer_query, "USER"),
+                    (agent_response, "ASSISTANT"),
+                ],
+            )
+
+        except Exception as error:
+            logging.warning(
+                "Failed to save support interaction: %s",
+                error,
+            )
+
+    def register_hooks(self, registry: HookRegistry):
+        """Register the memory callbacks."""
+
+        registry.add_callback(
+            MessageAddedEvent,
+            self.retrieve_customer_context,
+        )
+
+        registry.add_callback(
+            AfterInvocationEvent,
+            self.save_support_interaction,
+        )
 
 # ── TODO 6 — Knowledge Base Tool ─────────────────────────────────────────────
 # Implement search_knowledge_base(query) using the @tool decorator.
@@ -209,9 +351,37 @@ def search_knowledge_base(query: str) -> str:
     Returns:
         Relevant information retrieved from the knowledge base
     """
-    # TODO: Implement the Knowledge Base search
-    pass
+    if not KB_ID or KB_ID == "<kbid>":
+        return "Knowledge Base is not configured yet."
 
+    try:
+        response = _bedrock_runtime.retrieve(
+            knowledgeBaseId=KB_ID,
+            retrievalQuery={"text": query},
+        )
+
+        results = response.get("retrievalResults", [])
+
+        if not results:
+            return "No relevant information found in the Knowledge Base."
+
+        chunks = []
+
+        for result in results:
+            content = result.get("content", {})
+            text = content.get("text", "")
+
+            if text:
+                chunks.append(text)
+
+        if not chunks:
+            return "No readable information found in the Knowledge Base."
+
+        return "\n---\n".join(chunks)
+
+    except Exception as error:
+        logging.exception("Knowledge Base retrieval failed")
+        return f"Knowledge Base search failed: {error}"
 
 # ── TODO 7 — Loyalty Discount Tool (Code Interpreter) ────────────────────────
 # Implement calculate_loyalty_discount() using the @tool decorator.
@@ -229,6 +399,7 @@ def search_knowledge_base(query: str) -> str:
 #   3. Return the first result event as a JSON string
 #   4. Include a fallback that computes only the tier discount if the
 #      Code Interpreter is unavailable
+
 
 @tool
 def calculate_loyalty_discount(
@@ -250,16 +421,153 @@ def calculate_loyalty_discount(
     Returns:
         Full discount breakdown and final price
     """
-    # TODO: Build the code string (use an f-string to inject the arguments)
-    code = ""  # Replace with your code string
+
+    # Build a self-contained Python script for Code Interpreter.
+    code = f"""
+import json
+
+loyalty_points = {max(0, int(loyalty_points))}
+tier = {json.dumps(tier)}
+order_total = round(max(0.0, float({float(order_total)})), 2)
+product_category = {json.dumps(product_category)}
+
+earn_rates = dict(standard=1, device=2, fresh=5)
+tier_rates = dict(Silver=0.00, Gold=0.10, Platinum=0.15)
+
+POINTS_PER_DOLLAR = 100
+
+# Redeem points in multiples of 500, capped at 50% of the order.
+points_from_balance = (loyalty_points // 500) * 500
+max_points_for_order = int(
+    (order_total * 0.50 * POINTS_PER_DOLLAR) // 500
+) * 500
+
+points_redeemed = min(points_from_balance, max_points_for_order)
+points_value = points_redeemed / POINTS_PER_DOLLAR
+
+# Apply the tier discount after deducting redeemed points.
+subtotal_after_points = round(max(0, order_total - points_value), 2)
+tier_discount = round(
+    subtotal_after_points * tier_rates.get(tier, 0.0), 2
+)
+
+final_total = round(max(0, subtotal_after_points - tier_discount), 2)
+total_savings = round(order_total - final_total, 2)
+
+points_earned = int(
+    final_total * earn_rates.get(product_category, 1)
+)
+remaining_points = loyalty_points - points_redeemed + points_earned
+
+result = dict(
+    points_redeemed=points_redeemed,
+    points_value=round(points_value, 2),
+    tier_discount_pct=tier_rates.get(tier, 0.0) * 100,
+    tier_discount=round(tier_discount, 2),
+    final_total=final_total,
+    total_savings=total_savings,
+    points_earned=points_earned,
+    remaining_points=remaining_points
+)
+
+print(json.dumps(result))
+"""
 
     try:
-        # TODO: Execute the code using code_session and return the result
-        pass
+        # Start a Code Interpreter session and execute the calculation.
+        with code_session(REGION) as code_client:
+            response = code_client.invoke(
+                "executeCode",
+                {
+                    "code": code,
+                    "language": "python",
+                    "clearContext": True,
+                },
+            )
+
+            # Return the first result event as JSON.
+            for event in response.get("stream", []):
+                if "result" in event:
+                    return json.dumps(event["result"])
+
+            return json.dumps({"error": "No result returned by Code Interpreter."})
 
     except Exception as e:
-        # TODO: Implement fallback calculation using tier discount only
-        pass
+        logging.warning("Code Interpreter unavailable: %s", e)
+
+        # Fallback: calculate the tier discount only.
+        tier_rates = {
+            "Silver": 0.00,
+            "Gold": 0.10,
+            "Platinum": 0.15,
+        }
+
+        discount_rate = tier_rates.get(tier, 0.0)
+        tier_discount = round(max(0.0, order_total) * discount_rate, 2)
+        final_total = round(max(0.0, order_total - tier_discount), 2)
+
+        return json.dumps({
+            "fallback": True,
+            "points_redeemed": 0,
+            "tier_discount_pct": discount_rate * 100,
+            "tier_discount": tier_discount,
+            "final_total": final_total,
+            "total_savings": tier_discount,
+            "points_earned": 0,
+            "remaining_points": max(0, loyalty_points),
+        })
+
+
+system_prompt = """
+You are a helpful, accurate AI customer support agent for a fictional
+Amazon store.
+
+Your responsibilities:
+
+1. PRODUCT AND POLICY QUESTIONS
+- Use search_knowledge_base for product specifications, warranties,
+  return policies, refunds, loyalty rewards, and order status definitions.
+- Base answers on retrieved information. Do not invent product details
+  or policies.
+
+2. ORDER TRACKING
+- Use the appropriate Gateway tools to retrieve order and customer
+  information.
+- Ask for an order ID or customer ID if required information is missing.
+- Report the returned status, tracking details, carrier, and estimated
+  delivery accurately.
+
+3. RETURNS AND REFUNDS
+- Use the Gateway refund tools to initiate refunds, check refund status,
+  and generate return labels.
+- Confirm the relevant order details before initiating a refund.
+- Never claim a refund was processed unless the tool confirms it.
+
+4. CUSTOMER MEMORY
+- Use available customer context to remember names, preferences,
+  and relevant support history.
+- Respect the customer's communication preferences.
+- Never invent remembered information.
+
+5. LOYALTY REWARDS
+- Use calculate_loyalty_discount for exact discount calculations.
+- Explain points redeemed, tier discount, final total, and remaining
+  points using the tool's returned results.
+- Do not calculate a different result independently.
+
+6. LIVE WEB INFORMATION
+- Use the browser tool when the customer requests current information
+  from a website.
+- Clearly distinguish live website information from store policies.
+
+GENERAL RULES
+- Be polite, concise, and professional.
+- Ask clarifying questions when essential details are missing.
+- Never fabricate order details, refund confirmations, or customer data.
+- Explain when a tool cannot complete an operation.
+- Protect customer information and avoid requesting unnecessary
+  sensitive details.
+"""
 
 
 # ── TODO 8 — Agent Entrypoint ─────────────────────────────────────────────────
@@ -277,18 +585,78 @@ def calculate_loyalty_discount(
 #   7. Return the text from the first content block of the response
 #   8. Handle exceptions gracefully
 
+
 @app.entrypoint
 async def invoke(payload, context=None):
     """
     Main handler called by AgentCore for every incoming request.
-
-    Expected payload keys:
-      prompt      (str, required) — the customer's message
-      customer_id (str, optional) — unique customer identifier
-      session_id  (str, optional) — session identifier; generated if absent
     """
-    # TODO: Implement the agent invocation
-    pass
+    try:
+        # 1. Extract request details
+        user_input = payload.get("prompt", "").strip()
+        actor_id = str(payload.get("customer_id") or "anonymous")
+        session_id = payload.get("session_id") or str(uuid.uuid4())
+
+        if not user_input:
+            return "Please provide a customer support question."
+
+        # 2. Initialise the customer's memory hook
+        memory_hook = MemoryHook(
+            actor_id=actor_id,
+            session_id=session_id,
+            memory_client=memory_client,
+            memory_id=MEMORY_ID,
+        )
+
+        # 3. Initialise the AgentCore browser
+        agent_core_browser = AgentCoreBrowser(region=REGION)
+
+        # 4. Add our local tools
+        tools = [
+            search_knowledge_base,
+            calculate_loyalty_discount,
+            agent_core_browser.browser,
+        ]
+
+        # 5. Connect to the Gateway and load its tools
+        if not GATEWAY_URL or GATEWAY_URL == "<gateway_url>":
+            raise ValueError("Gateway URL has not been configured.")
+
+        mcp_client = MCPClient(
+            lambda: streamable_http_client(GATEWAY_URL)
+        )
+
+        with mcp_client:
+            gateway_tools = mcp_client.list_tools_sync()
+            tools.extend(gateway_tools)
+
+            logging.info(
+                "Loaded %d Gateway tools: %s",
+                len(gateway_tools),
+                [tool.tool_name for tool in gateway_tools],
+            )
+
+            # 6. Create and invoke the agent
+            agent = Agent(
+                model=model,
+                tools=tools,
+                hooks=[memory_hook],
+                system_prompt=system_prompt,
+            )
+
+            response = agent(user_input)
+
+        # 7. Extract the first text response
+        content = response.message.get("content", [])
+
+        if content and isinstance(content[0], dict):
+            return content[0].get("text", str(response))
+
+        return str(response)
+
+    except Exception as error:
+        logging.exception("Agent invocation failed")
+        return f"I'm sorry, I couldn't process your request. Error: {error}"
 
 
 # ── CLI entry point (do not modify) ──────────────────────────────────────────
